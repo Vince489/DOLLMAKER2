@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Hairline checker</title>
+<style>
+  body{font-family:sans-serif;background:#1e293b;color:#e2e8f0;padding:20px}
+  canvas{image-rendering:pixelated;border:1px solid #475569;background:#a7b1c2;width:512px;height:512px}
+  .row{display:flex;gap:24px;flex-wrap:wrap}
+  table{border-collapse:collapse;font-size:13px} td,th{padding:3px 10px;border-bottom:1px solid #334155;text-align:left}
+  .sw{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:6px;border:1px solid #000}
+  .bad{color:#fca5a5} .ok{color:#86efac}
+</style></head><body>
+<h2>Hairline checker</h2>
+<p>Choose your hair PNG (e.g. afro.png). Reddish "skin" pixels are listed. <b class="ok">Green</b> = on the recolor list, <b class="bad">red</b> = will NOT recolor. Red pixels are outlined in magenta on the preview.</p>
+<input type="file" id="f" accept="image/png">
+<div class="row" style="margin-top:16px">
+  <canvas id="c"></canvas>
+  <div><table id="t"></table></div>
+</div>
+<script>
+const LIST = ['#321715','#4a241f','#562421','#5f2e28','#733b33','#844d41','#412620','#6e322b'];
+const luma=(r,g,b)=>0.299*r+0.587*g+0.114*b;
+const hex=(r,g,b)=>'#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+document.getElementById('f').onchange=e=>{
+  const img=new Image();
+  img.onload=()=>{
+    const w=img.naturalWidth,h=img.naturalHeight;
+    const s=document.createElement('canvas');s.width=w;s.height=h;
+    const g=s.getContext('2d');g.drawImage(img,0,0);
+    const d=g.getImageData(0,0,w,h).data;
+    const out=document.getElementById('c');out.width=w;out.height=h;
+    const o=out.getContext('2d');o.drawImage(img,0,0);
+    const counts={},bad=[];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(y*w+x)*4,r=d[i],gr=d[i+1],b=d[i+2],a=d[i+3];
+      if(!a)continue;
+      // reddish and not near-black/gray/pure red = skin-like
+      if(!(r>gr*1.25&&r>b*1.25&&luma(r,gr,b)<=170&&luma(r,gr,b)>15&&gr>10))continue;
+      const hx=hex(r,gr,b);
+      counts[hx]=(counts[hx]||0)+1;
+      if(!LIST.includes(hx))bad.push([x,y]);
+    }
+    o.fillStyle='#ff00ff';
+    bad.forEach(([x,y])=>{o.fillRect(x,y,1,1);});
+    const t=document.getElementById('t');
+    t.innerHTML='<tr><th>Color</th><th>Pixels</th><th>Recolors?</th></tr>'+
+      Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([hx,n])=>{
+        const ok=LIST.includes(hx);
+        return `<tr><td><span class="sw" style="background:${hx}"></span>${hx}</td><td>${n}</td><td class="${ok?'ok':'bad'}">${ok?'yes':'NO'}</td></tr>`;
+      }).join('');
+  };
+  img.src=URL.createObjectURL(e.target.files[0]);
+};
+</script></body></html>

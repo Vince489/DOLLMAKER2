@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Paper Doll</title>
+  <link href="./src/output.css" rel="stylesheet" />
+  <style>
+    .pixelated {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 h-dvh lg:min-h-screen overflow-hidden lg:overflow-auto flex items-stretch lg:items-center justify-center p-0 sm:p-4 lg:p-6">
+
+  <div class="max-w-5xl w-full h-full lg:h-auto bg-slate-800 sm:rounded-2xl shadow-2xl border-0 sm:border border-slate-700 overflow-hidden flex flex-col lg:flex-row">
+
+    <!-- Left / Top Column: Full-Bleed Mobile Stage, Side Panel on Desktop -->
+    <div class="lg:w-[440px] shrink-0 flex items-center justify-center bg-slate-950 p-0 sm:p-4 lg:p-6 border-b lg:border-b-0 lg:border-r border-slate-700">
+
+      <!-- Canvas Wrapper + Floating Corner Overlays -->
+      <div class="relative w-full sm:w-auto flex items-center justify-center">
+        <!-- The canvas's CSS background is the viewing backdrop only; it is never exported. -->
+        <canvas
+          id="dollCanvas"
+          width="128"
+          height="128"
+          class="w-full max-w-[44vh] aspect-square sm:w-[320px] sm:h-[320px] sm:max-w-none lg:w-[376px] lg:h-[376px] pixelated sm:rounded-xl sm:border sm:border-slate-700 shadow-inner"
+        ></canvas>
+
+        <!-- Floating Reset Overlay Button (Bottom-Left) -->
+        <button
+          id="resetBtn"
+          type="button"
+          title="Reset to default"
+          aria-label="Reset to default"
+          class="absolute bottom-2.5 left-2.5 py-1.5 px-2.5 sm:py-2 sm:px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 active:scale-95 text-slate-200 shadow-lg border border-slate-600/80 backdrop-blur-xs transition cursor-pointer flex items-center gap-1.5 text-xs font-medium"
+        >
+          <svg class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset</span>
+        </button>
+
+        <!-- Floating Finish / Save Overlay Button (Bottom-Right) -->
+        <button
+          id="openSaveModalBtn"
+          type="button"
+          title="Save & Export PNG"
+          aria-label="Save & Export PNG"
+          class="absolute bottom-2.5 right-2.5 py-1.5 px-2.5 sm:py-2 sm:px-3 rounded-xl bg-indigo-600/95 hover:bg-indigo-500 active:scale-95 text-white shadow-lg border border-indigo-400/40 backdrop-blur-xs transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Finish</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right / Bottom Column: Picrew-Style Visual Customizer -->
+    <div class="flex-1 min-h-0 flex flex-col lg:min-h-[500px] lg:max-h-[620px]">
+
+      <!-- Top Control Strip: Category Icon Tabs -->
+      <div class="bg-slate-900/90 border-b border-slate-700 p-2 sm:p-2.5 flex items-center gap-2 overflow-x-auto shrink-0">
+
+        <!-- Primary Category Icon Rail (built by JS) -->
+        <nav id="categoryRail" class="flex items-center gap-2"></nav>
+      </div>
+
+      <!-- Sub-Category (Slot) Filter Strip -->
+      <div class="bg-slate-850/50 border-b border-slate-700/70 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0">
+        <div id="subCategoryTabs" class="flex items-center gap-1.5 overflow-x-auto"></div>
+        <span id="categoryBadge" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline shrink-0"></span>
+      </div>
+
+      <!-- Independent Scrolling Visual Thumbnail Grid -->
+      <div id="itemsContainer" class="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-5 sm:space-y-6"></div>
+
+    </div>
+  </div>
+
+  <!-- Save & Export Modal -->
+  <div
+    id="saveModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="saveModalTitle"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
+  >
+    <div class="w-full max-w-sm bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div>
+          <h2 id="saveModalTitle" class="text-base font-bold text-white">Save Your Doll</h2>
+          <p class="text-xs text-slate-400">Choose a resolution and export your PNG.</p>
+        </div>
+        <button
+          id="closeSaveModalBtn"
+          type="button"
+          aria-label="Close modal"
+          class="w-8 h-8 rounded-lg bg-slate-700/70 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Preview (checkerboard shows exactly what's transparent in the export) -->
+      <div class="flex flex-col items-center gap-2 bg-slate-950 rounded-xl p-3 border border-slate-700/80">
+        <img
+          id="modalPreviewImg"
+          alt="Doll export preview"
+          class="w-44 h-44 pixelated rounded-lg bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==')]"
+        />
+        <p id="exportBgNote" class="text-[11px] text-slate-400 text-center"></p>
+      </div>
+
+      <!-- Resolution & Download -->
+      <div class="flex items-center gap-2">
+        <select
+          id="exportScale"
+          aria-label="Export size"
+          class="py-2.5 px-3 bg-slate-900 hover:bg-slate-700 text-slate-100 rounded-xl font-medium text-xs sm:text-sm border border-slate-600 focus:outline-none focus:border-indigo-400 cursor-pointer"
+        >
+          <option value="1">128×128</option>
+          <option value="2">256×256</option>
+          <option value="4" selected>512×512</option>
+          <option value="8">1024×1024</option>
+        </select>
+
+        <button
+          id="downloadBtn"
+          type="button"
+          class="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-semibold text-xs sm:text-sm transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download PNG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       HOW TO EXPAND THIS DOLL MAKER
+       ---------------------------------------------------------------------
+       • New variant of an existing part (e.g. a second pair of eyes):
+           add one line to that slot's `items` array:
+             { name: 'Eyes 2', src: 'sprites/eyes-2.png' }
+
+       • New part / slot (e.g. Earrings):
+           1. Add the layer name to LAYER_ORDER at the right depth.
+           2. Add a slot object to a category's `slots` array:
+                { id: 'earrings', label: 'Earrings', layer: 'earrings',
+                  allowNone: true, items: [ ... ] }
+
+       • New top-level category: add an object to CATALOG with
+           id, label, icon ({ src: 'sprites/...png' }) and slots.
+
+       • New background: add { name, color: '#hex' } or
+         { name, src: 'sprites/some-bg.png' } (128x128) to the Background
+         category's `items` array.
+
+       Slot options:
+         allowNone  – show a "None" tile (default: true)
+         crop       – 'auto' (fit to the sprite's visible pixels, default)
+                      or { x, y, w, h } in 128px canvas coords
+
+       ===================================================================== */
+
+    // VIEWING BACKDROP: shown behind the doll while editing so details are
+    // easy to see. It is CSS only and is never written into the exported PNG.
+    const VIEW_BG = '#a7b1c2';
+
+    const canvas = document.getElementById('dollCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    canvas.style.backgroundColor = VIEW_BG;
+
+    // 1. RENDER ORDER (bottom layer -> top layer)
+    //    Every slot's `layer` must appear here. Add new layers at the depth
+    //    they should draw at.
+    const LAYER_ORDER = [
+      'body',
+      'breasts',
+      'nipples',
+      'slit',
+      'pube',
+      'eyebrows',
+      'eyes',
+      'nose',
+      'mouth',
+      'beautyMark',
+      'eyeshadow',
+      'eyewing',
+      'lashes',
+      // 'blush',
+      // 'lipColor',
+      'bottom',
+      'stockings',
+      'garter',
+      'top',
+      'swimsuits',
+      'costumes',
+      'bracelets',
+      'rings',
+      // 'outerwear',
+      'earrings',
+      'necklace',
+      'hair'
+      // 'hairAccessory',
+    ];
+
+    // Future updates
+//     const LAYER_ORDER = [
+//   'wings',
+//   'body',
+//   'ears',
+//   'breasts',
+//   'nipples',
+//   'slit',
+//   'pube',
+//   'eyebrows',
+//   'eyes',
+//   'nose',
+//   'mouth',
+//   'beautyMark',
+//   'eyeshadow',
+//   'eyewing',
+//   'lashes',
+//   'bottom',
+//   'top',
+//   'costumes',
+//   'necklace',
+//   'choker',
+//   'earrings',
+//   'wristwear', // watch, bracelets, bangles
+//   'hair',
+//   'glasses',
+//   'hat',
+//   'handbag'
+// ];
+
+// 2. CATALOG: Categories -> Slots -> Items
+    const CATALOG = [
+      {
+        id: 'body',
+        label: 'Body',
+        icon: { src: 'sprites/body.png' },
+        slots: [
+          {
+            id: 'skin',
+            label: 'Skin',
+            type: 'tone',
+            layer: 'body',
+            allowNone: false,
+            items: [
+              { name: 'Base', src: 'sprites/base.png' }
+            ]
+          },
+          {
+            id: 'breasts',
+            label: 'Breasts',
+            layer: 'breasts',
+            allowNone: true,
+            items: [
+              { name: 'Archetypal', src: 'sprites/breasts/archetypal.png' },
+              { name: 'Athletic', src: 'sprites/breasts/athletic.png' },
+              { name: 'Bell Shape', src: 'sprites/breasts/bell-shape.png' },
+              { name: 'Close Set', src: 'sprites/breasts/close-set.png' },
+              { name: 'Conical', src: 'sprites/breasts/conical.png' },
+              { name: 'East West', src: 'sprites/breasts/east-west.png' },
+              { name: 'Relaxed', src: 'sprites/breasts/relaxed.png' },
+              { name: 'Round', src: 'sprites/breasts/round.png' },
+              { name: 'Side Set', src: 'sprites/breasts/side-set.png' },
+              { name: 'Slender', src: 'sprites/breasts/slender.png' },
+              { name: 'Teardrop', src: 'sprites/breasts/teardrop.png' },
+
+
+            ]
+          },
+          {
+            id: 'nipples',
+            label: 'Nipples',
+            layer: 'nipples',
+            items: [
+              { name: '4-Low-Center', src: 'sprites/nipples/nipples-3.png' },
+              { name: '4-Low Outer', src: 'sprites/nipples/nipples-4.png' },
+              { name: '4-Mid Center', src: 'sprites/nipples/nipples-5.png' },
+              { name: '4-Mid Outer', src: 'sprites/nipples/nipples-6.png' },
+              { name: '4-High Center', src: 'sprites/nipples/nipples-7.png' },
+              { name: '4-High Outer', src: 'sprites/nipples/nipples-8.png' }
+            ]
+          },
+          {
+            id: 'slit',
+            label: 'Slit',
+            layer: 'slit',
+            items: [
+              { name: 'Slit 1', src: 'sprites/slit-1.png' },
+              { name: 'Slit 2', src: 'sprites/slit-2.png' }
+            ]
+          },
+          {
+            id: 'pube',
+            label: 'Pubic Hair',
+            layer: 'pube',
+            items: [
+              { name: 'Pubic Hair 1', src: 'sprites/pubes/pubic-hair-1.png' },
+              { name: 'Pubic Hair 2', src: 'sprites/pubes/pubic-hair-2.png' },
+              { name: 'Pubic Hair 3', src: 'sprites/pubes/pubic-hair-3.png' },
+              { name: 'Pubic Hair 4', src: 'sprites/pubes/pubic-hair-4.png' },
+              { name: 'Pubic Hair 5', src: 'sprites/pubes/pubic-hair-5.png' },
+              { name: 'Pubic Hair 6', src: 'sprites/pubes/pubic-hair-6.png' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'face',
+        label: 'Face',
+        icon: { src: 'sprites/face.png' },
+        slots: [
+          {
+            id: 'eyes',
+            label: 'Eyes',
+            layer: 'eyes',
+            items: [
+              { name: 'Eyes 1', src: 'sprites/eyes-1.png' },
+              { name: 'Eyes 2', src: 'sprites/eyes-2.png' },
+              { name: 'Eyes 3', src: 'sprites/eyes-5.png' },
+            ]
+          },
+          {
+            id: 'eyebrows',
+            label: 'Brows',
+            layer: 'eyebrows',
+            items: [
+              { name: 'Brows 1', src: 'sprites/eyebrows.png' }
+            ]
+          },
+          {
+            id: 'nose',
+            label: 'Nose',
+            layer: 'nose',
+            items: [
+              { name: 'Nose 1', src: 'sprites/nose.png' },
+              { name: 'Nose 2', src: 'sprites/nose-2.png' }
+            ]
+          },
+          {
+            id: 'mouth',
+            label: 'Mouth',
+            layer: 'mouth',
+            items: [
+              { name: 'Neutral', src: 'sprites/mouth.png' },
+              { name: 'Pout', src: 'sprites/mouth-2.png' },
+              { name: 'Smile', src: 'sprites/mouth-3.png' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'makeup',
+        label: 'Makeup',
+        icon: { src: 'sprites/make-up.png' },
+        slots: [
+          {
+            id: 'eyeshadow',
+            label: 'Shadow',
+            layer: 'eyeshadow',
+            items: [
+              { name: 'Shadow 1', src: 'sprites/eye-shadow.png' }
+            ]
+          },
+          {
+            id: 'eyewing',
+            label: 'Liner',
+            layer: 'eyewing',
+            items: [
+              { name: 'Wing 1', src: 'sprites/eye-wings-1.png' },
+              { name: 'Wing 2', src: 'sprites/eye-wings-2.png' }
+            ]
+          },
+          {
+            id: 'lashes',
+            label: 'Lashes',
+            layer: 'lashes',
+            items: [
+              { name: 'Lashes 1', src: 'sprites/lashes.png' }
+            ]
+          },
+          {
+            id: 'beautyMark',
+            label: 'Mark',
+            layer: 'beautyMark',
+            items: [
+              { name: 'Beauty Mark', src: 'sprites/beauty-mark.png' }
+            ]
+          }
+          // { id: 'blush', label: 'Blush', layer: 'blush', items: [] },
+          // { id: 'lipColor', label: 'Lips', layer: 'lipColor', items: [] },
+        ]
+      },
+      {
+        id: 'hair',
+        label: 'Hair',
+        icon: { src: 'sprites/hair.png' },
+        slots: [
+          {
+            id: 'hairstyles',
+            label: 'Hairstyles',
+            layer: 'hair',
+            items: [
+              { name: 'Puff Buns', src: 'sprites/hair/hair-1.png' },
+              { name: 'Short Fade', src: 'sprites/hair/hair-2.png' },
+              { name: 'Long Hair', src: 'sprites/hair/hair-3.png' },
+              { name: 'Curl', src: 'sprites/hair/hair-4.png' },
+              { name: 'Finger Waves', src: 'sprites/hair/hair-5.png' },
+              { name: 'Bantu Knots', src: 'sprites/hair/bantu-knots.png' },
+              { name: 'Blonde Curls', src: 'sprites/hair/blonde-curly.png' }
+            ]
+          }
+          // { id: 'hairAccessory', label: 'Accessories', layer: 'hairAccessory', items: [] },
+        ]
+      },
+      {
+        id: 'wardrobe',
+        label: 'Wardrobe',
+        icon: { src: 'sprites/wardrobe.png' },
+        slots: [
+          {
+            id: 'tops',
+            label: 'Tops',
+            layer: 'top',
+            items: [
+              { name: 'Lime Top', src: 'sprites/string-top.png' },
+              { name: 'White Cami', src: 'sprites/White-Cami.png' },
+              { name: 'Wet Cami', src: 'sprites/wet-cami.png' },
+              { name: 'Green String', src: 'sprites/green-string-bikini-top-frt.png' },
+              { name: 'Red Lingerie Bra', src: 'sprites/red-lingerie-top.png' },
+            ]
+          },
+          {
+            id: 'bottoms',
+            label: 'Bottoms',
+            layer: 'bottom',
+            items: [
+              { name: 'Sling String', src: 'sprites/white-string-bottom.png' },
+              { name: 'Lime Bottom', src: 'sprites/string-bottom.png' },
+              { name: 'Green String', src: 'sprites/green-string-bikini-bottom-frt.png' },
+              { name: 'Red Lingerie Panty', src: 'sprites/red-lingerie-bottom.png' },
+            ]
+          },
+          {
+            id: 'lingerie', // or 'teddies'
+            label: 'Lingerie', // or 'One-Piece'
+            layer: 'swimsuits', // reuse a full-body layer, or define a new 'lingerie' layer in your renderer
+            items: [
+              { name: 'Blue Teddy', src: 'sprites/blue-teddie.png' }
+            ]
+          },
+                    {
+            id: 'stockings',
+            label: 'Stockings',
+            layer: 'stockings',
+            items: [
+              { name: 'Red Stockings 1', src: 'sprites/red-lingerie-stockings-1.png' }
+            ]
+          },
+          {
+            id: 'garter',
+            label: 'Garter',
+            layer: 'garter',
+            items: [
+              { name: 'Red Garter', src: 'sprites/red-lingerie-garter.png' }
+            ]
+          },
+          {
+            id: 'swimsuits',
+            label: 'Swimsuits',
+            layer: 'swimsuits',
+            items: [
+              { name: 'Powder Blue Swimsuit', src: 'sprites/powder-blue-swimsuit.png' },
+              { name: '1 PC Swimsuit', src: 'sprites/open.png' }
+            ]
+          },
+          {
+            id: 'costumes',
+            label: 'Costumes',
+            layer: 'costumes',
+            items: [
+              { name: 'Nurse', src: 'sprites/costumes/nurse-costume.png' },
+            ]
+          }
+          // { id: 'outerwear', label: 'Outerwear', layer: 'outerwear', items: [] },
+        ]
+      },
+      {
+        id: 'jewelry',
+        label: 'Jewelry',
+        icon: { src: 'sprites/jewelry.png' },
+        slots: [
+          {
+            id: 'bracelets',
+            label: 'Bracelets',
+            layer: 'bracelets',
+            allowNone: true,
+            items: [
+              { name: 'Bracelet 1', src: 'sprites/bracelet-1.png' }
+            ]
+          },
+          {
+            id: 'rings',
+            label: 'Rings',
+            layer: 'rings',
+            allowNone: true,
+            items: [
+              { name: 'Ring 1', src: 'sprites/ring-1.png' }
+            ]
+          },
+          {
+            id: 'earrings',
+            label: 'Earrings',
+            layer: 'earrings',
+            allowNone: true,
+            items: [
+              { name: 'Diamond Studs', src: 'sprites/diamond-studs.png' }
+            ]
+          },
+          {
+            id: 'necklace',
+            label: 'Necklace',
+            layer: 'necklace',
+            allowNone: true,
+            items: [
+              { name: 'Necklace 1', src: 'sprites/necklace-1.png' },
+            ]
+          }
+        ]
+      },
+      {
+        id: 'background',
+        label: 'Background',
+        icon: { src: 'sprites/background.png' },
+        slots: [
+          {
+            // Background slot: drawn behind every layer and IS exported.
+            // Items can be an image ({ name, src }, 128x128) or a color ({ name, color }).
+            // "None" = transparent PNG.
+            id: 'bgColor',
+            label: 'Background',
+            type: 'color',
+            items: [
+              { name: 'Poolside', src: 'sprites/poolside.png' },
+              { name: 'Beach', src: 'sprites/beach-32.png' },
+              { name: 'Vacation', src: 'sprites/sky.png' },
+              { name: 'Wall', src: 'sprites/wall-2.png' },
+              { name: 'Room', src: 'sprites/room.png' },
+              { name: 'White', color: '#ffffff' },
+              { name: 'Blush', color: '#f9c6d3' },
+              { name: 'Peach', color: '#fcd9b8' },
+              { name: 'Butter', color: '#fdf1b8' },
+              { name: 'Mint', color: '#c4ecd9' },
+              { name: 'Sky', color: '#bfe0f7' },
+              { name: 'Lilac', color: '#d9c9f2' },
+              { name: 'Charcoal', color: '#2b2f3a' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // 3. DEFAULT LOOK (layer -> sprite). Any layer not listed starts empty.
+    const DEFAULTS = {
+      body: 'sprites/base.png'
+    };
+
+    // Breast shapes that can't be combined with any nipple sprite.
+    const DISALLOWED_NIPPLES_FOR_BREASTS = {
+      'sprites/breasts/slender.png': true,
+      'sprites/breasts/relaxed.png': true
+    };
+
+    // ---------------------------------------------------------------------
+    // Derived data & sanity checks (no need to edit below to add content)
+    // ---------------------------------------------------------------------
+    const ALL_SLOTS = CATALOG.flatMap((cat) =>
+      cat.slots.map((slot) => ({ allowNone: true, crop: 'auto', ...slot, categoryId: cat.id }))
+    );
+    const SLOT_BY_ID = Object.fromEntries(ALL_SLOTS.map((s) => [s.id, s]));
+
+    ALL_SLOTS.forEach((slot) => {
+      if (slot.type === 'color') return;
+      if (!LAYER_ORDER.includes(slot.layer)) {
+        console.warn(`Slot "${slot.id}" uses layer "${slot.layer}", which is missing from LAYER_ORDER, so it won't draw.`);
+      }
+    });
+
+    function buildDefaultLayers() {
+      const layers = Object.fromEntries(LAYER_ORDER.map((l) => [l, '']));
+      return { ...layers, ...DEFAULTS };
+    }
+
+    let activeLayers = buildDefaultLayers();
+    let activeBackground = ''; // '' = transparent, '#hex' = color, anything else = image path
+
+    function isColorBg(value) {
+      return typeof value === 'string' && value.startsWith('#');
+    }
+    let currentCategoryId = CATALOG[0].id;
+    let currentSlotFilter = 'all';
+
+    // 4. IMAGE LOADER & MAIN CANVAS RENDERER
+    const imageCache = {};
+
+    // ---------------------------------------------------------------------
+    // Eye color recoloring (iris-only, preserves dark outlines/pupils and
+    // bright catchlights). No extra PNGs needed.
+    // ---------------------------------------------------------------------
+    const EYE_PRESETS = [
+      { name: 'sienna', color: '' },
+      { name: 'Amber', color: '#e08a2e' },
+      { name: 'Emerald', color: '#2ea86f' },
+      { name: 'Gray Olive', color: '#979e75' },
+      { name: 'Sapphire', color: '#3b82f6' },
+      { name: 'Violet', color: '#9333ea' },
+      { name: 'Hazel', color: '#8c6d3f' },
+      { name: 'Crimson', color: '#dc2626' }
+    ];
+
+    let activeEyeColor = ''; // '' = sienna sprite colors, '#rrggbb' = recolored iris
+    const recoloredEyeCache = {};
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    // Recolors iris-like pixels while preserving dark outlines/pupils and bright highlights.
+    // Adjust `minLuma` / `maxLuma` if your eye sprites use slightly different shading values.
+    function getRecoloredEyeCanvas(baseImg, src, hexColor) {
+      if (!hexColor) return baseImg;
+
+      const cacheKey = `${src}::${hexColor.toLowerCase()}`;
+      if (recoloredEyeCache[cacheKey]) return recoloredEyeCache[cacheKey];
+
+      const w = baseImg.naturalWidth || baseImg.width;
+      const h = baseImg.naturalHeight || baseImg.height;
+
+      const offscreen = document.createElement('canvas');
+      offscreen.width = w;
+      offscreen.height = h;
+      const oCtx = offscreen.getContext('2d');
+      oCtx.imageSmoothingEnabled = false;
+      oCtx.drawImage(baseImg, 0, 0);
+
+      let imgData;
+      try {
+        imgData = oCtx.getImageData(0, 0, w, h);
+      } catch (err) {
+        // Fallback if opened via file:// without a local server
+        return baseImg;
+      }
+
+      const { r: tr, g: tg, b: tb } = hexToRgb(hexColor);
+      const data = imgData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3];
+        if (a === 0) continue;
+
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // Perceived brightness (0..255)
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        // Recolor the iris only: keep pupils/outlines (< 55), whites and highlights (> 150) untouched
+        if (luma >= 55 && luma <= 150) {
+          // Scale target color by relative brightness so shading steps remain intact
+          const shade = luma / 150;
+          data[i] = Math.min(255, Math.max(0, Math.round(tr * shade)));
+          data[i + 1] = Math.min(255, Math.max(0, Math.round(tg * shade)));
+          data[i + 2] = Math.min(255, Math.max(0, Math.round(tb * shade)));
+        }
+      }
+
+      oCtx.putImageData(imgData, 0, 0);
+      recoloredEyeCache[cacheKey] = offscreen;
+      return offscreen;
+    }
+
+    // ---------------------------------------------------------------------
+    // Skin tones. Sprites are drawn once in the sienna tone; each row below
+    // lists the same shades, darkest (outline) -> lightest (highlight).
+    // ---------------------------------------------------------------------
+const SKIN_TONES = {
+      ebony: { name: 'Ebony', ramp: ['#000000', '#160a08', '#21100d', '#2b1613', '#351c18', '#412420', '#4d2c28', '#593530']},
+      mahogany: { name: 'Mahogany', ramp: ['#050202','#1e0d0a','#2f140c','#3b1a10','#462115','#552e1f','#5e362e','#6d3f32'] },
+      chestnut:    { name: 'Chestnut',    ramp: ['#080303','#22100d','#341812','#432019','#522820','#623329','#713f33','#824b3d'] },
+      walnut: { name: 'Walnut', ramp: ['#0d0505','#271411','#3f1e19','#512721','#63322a','#734035','#7c4f44','#975c50'] },
+      sienna: { name: 'Sienna', ramp: ['#110606','#2c191d','#49241f','#5f2e28','#733b33','#844d41','#865e55','#ac6d62'] },
+      terracotta:    { name: 'Terracotta',    ramp: ['#1e0f0a','#361b14','#4e281e','#693628','#8c4b36','#a8654e','#bf7f66','#d99c7d'] },
+      caramel:    { name: 'Caramel',    ramp: ['#24110b','#42231a','#643627','#804732','#9e5c40','#b77554','#c98d6d','#e0a886'] },
+      ochre:      { name: 'Ochre',      ramp: ['#2a120c','#4e2a1f','#7a4330','#96573c','#af6d4a','#c6845a','#d29a73','#e6b48e'] },
+    };
+    const SKIN_LAYERS = ['body', 'breasts', 'nipples', 'slit', 'nose', 'mouth', 'beautyMark', 'eyeshadow', 'hair'];
+    // Hair is mostly not skin: only these hairline / baby-hair shades change.
+    const HAIRLINE_SHADES = ['#321715', '#4a241f', '#562421', '#5f2e28', '#733b33', '#844d41', '#412620', '#6e322b'];
+    const SKIN_MAX_LUMA = 140; // lighter pixels (teeth, shine) are left alone
+
+    let activeSkin = 'sienna';
+    const skinCache = {};
+
+    const lumaOf = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+    function getSkinCanvas(img, src, layer) {
+      if (activeSkin === 'sienna' || !SKIN_LAYERS.includes(layer)) return img;
+
+      const key = `${src}::${activeSkin}`;
+      if (skinCache[key]) return skinCache[key];
+
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+
+      let imgData;
+      try {
+        imgData = g.getImageData(0, 0, c.width, c.height);
+      } catch (err) {
+        return img; // opened via file:// without a local server
+      }
+
+      const rgb = (hex) => Object.values(hexToRgb(hex));
+      const from = SKIN_TONES.sienna.ramp.map((hex) => lumaOf(...rgb(hex)));
+      const to = SKIN_TONES[activeSkin].ramp.map(rgb);
+      const d = imgData.data;
+
+      // For hair, note where the body is: only hair lying over skin can be hairline,
+      // so matching browns out in the buns or ends keep their color.
+      let bodyData = null;
+      const bodyImg = imageCache[activeLayers.body];
+      if (layer === 'hair' && bodyImg) {
+        const b = document.createElement('canvas');
+        b.width = c.width;
+        b.height = c.height;
+        const bCtx = b.getContext('2d');
+        bCtx.drawImage(bodyImg, 0, 0, c.width, c.height);
+        bodyData = bCtx.getImageData(0, 0, c.width, c.height).data;
+      }
+
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        if (bodyData && bodyData[i + 3] === 0) continue;
+        const luma = lumaOf(d[i], d[i + 1], d[i + 2]);
+        if (luma > SKIN_MAX_LUMA) continue;
+        if (layer === 'hair') {
+          const hex = '#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+          if (!HAIRLINE_SHADES.includes(hex)) continue;
+        }
+
+        // Find the two ramp shades around this brightness and blend their replacements.
+        let hi = from.findIndex((l) => l >= luma);
+        if (hi < 0) hi = from.length - 1;
+        const lo = Math.max(0, hi - 1);
+        const t = hi === lo ? 0 : Math.min(1, (luma - from[lo]) / (from[hi] - from[lo]));
+
+        for (let k = 0; k < 3; k++) {
+          d[i + k] = Math.round(to[lo][k] + (to[hi][k] - to[lo][k]) * t);
+        }
+      }
+
+      g.putImageData(imgData, 0, 0);
+      skinCache[key] = c;
+      return c;
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve) => {
+        if (!src) return resolve(null);
+        if (imageCache[src]) return resolve(imageCache[src]);
+
+        const img = new Image();
+        img.onload = () => {
+          imageCache[src] = img;
+          resolve(img);
+        };
+        img.onerror = () => {
+          console.warn(`Could not load sprite: ${src}`);
+          resolve(null);
+        };
+        img.src = src;
+      });
+    }
+
+    let renderToken = 0;
+
+    async function renderDoll() {
+      const token = ++renderToken;
+      const bgSrc = activeBackground && !isColorBg(activeBackground) ? activeBackground : '';
+      const [bgImg, ...images] = await Promise.all([
+        loadImage(bgSrc),
+        ...LAYER_ORDER.map((layer) => loadImage(activeLayers[layer]))
+      ]);
+
+      // A newer render started while we were loading; let it win.
+      if (token !== renderToken) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Chosen background is painted into the canvas pixels, so it exports.
+      if (bgImg) {
+        ctx.drawImage(bgImg, 0, 0, 128, 128);
+      } else if (isColorBg(activeBackground)) {
+        ctx.fillStyle = activeBackground;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      images.forEach((img, idx) => {
+        if (!img) return;
+        const layerName = LAYER_ORDER[idx];
+        const drawable =
+          layerName === 'eyes' && activeEyeColor
+            ? getRecoloredEyeCanvas(img, activeLayers.eyes, activeEyeColor)
+            : getSkinCanvas(img, activeLayers[layerName], layerName);
+        ctx.drawImage(drawable, 0, 0, 128, 128);
+      });
+    }
+
+    // 5. THUMBNAILS (auto-fit to each sprite's visible pixels)
+    const autoCropCache = {};
+    const AUTO_CROP_MIN = 20; // smallest crop, so tiny parts (a beauty mark) keep some context
+    const AUTO_CROP_PAD = 3;
+
+    function getAutoCrop(img, src) {
+      if (autoCropCache[src] !== undefined) return autoCropCache[src];
+
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const scratch = document.createElement('canvas');
+      scratch.width = w;
+      scratch.height = h;
+      const sCtx = scratch.getContext('2d');
+      sCtx.drawImage(img, 0, 0);
+
+      let data;
+      try {
+        data = sCtx.getImageData(0, 0, w, h).data;
+      } catch (err) {
+        // Happens when opened via file:// — run a local server for auto-crop.
+        autoCropCache[src] = null;
+        return null;
+      }
+
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (data[(y * w + x) * 4 + 3] > 0) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (maxX < 0) {
+        autoCropCache[src] = null;
+        return null;
+      }
+
+      const size = Math.min(
+        Math.max(w, h),
+        Math.max(AUTO_CROP_MIN, Math.max(maxX - minX + 1, maxY - minY + 1) + AUTO_CROP_PAD * 2)
+      );
+      const cx = (minX + maxX + 1) / 2;
+      const cy = (minY + maxY + 1) / 2;
+      const crop = {
+        x: Math.round(Math.min(Math.max(cx - size / 2, 0), w - size)),
+        y: Math.round(Math.min(Math.max(cy - size / 2, 0), h - size)),
+        w: size,
+        h: size
+      };
+
+      autoCropCache[src] = crop;
+      return crop;
+    }
+
+    async function populateThumbnails() {
+      const thumbCanvases = document.querySelectorAll('canvas.sprite-thumb');
+
+      for (const tCanvas of thumbCanvases) {
+        const src = tCanvas.dataset.src;
+        const slot = SLOT_BY_ID[tCanvas.dataset.slot];
+        const img = await loadImage(src);
+        const tCtx = tCanvas.getContext('2d');
+        tCtx.imageSmoothingEnabled = false;
+        tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+
+        if (!img) {
+          tCtx.fillStyle = '#64748b';
+          tCtx.font = 'bold 10px sans-serif';
+          tCtx.textAlign = 'center';
+          tCtx.fillText('PNG?', tCanvas.width / 2, tCanvas.height / 2 + 4);
+          continue;
+        }
+
+        let crop = slot && slot.crop !== 'auto' ? slot.crop : getAutoCrop(img, src);
+        if (!crop) crop = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+
+        const drawable =
+          slot && slot.id === 'eyes' && activeEyeColor
+            ? getRecoloredEyeCanvas(img, src, activeEyeColor)
+            : getSkinCanvas(img, src, slot && slot.layer);
+        tCtx.drawImage(drawable, crop.x, crop.y, crop.w, crop.h, 0, 0, tCanvas.width, tCanvas.height);
+      }
+    }
+
+    // 6. SIDEBAR BUILDER
+    const railEl = document.getElementById('categoryRail');
+    const subTabsEl = document.getElementById('subCategoryTabs');
+    const badgeEl = document.getElementById('categoryBadge');
+    const itemsContainer = document.getElementById('itemsContainer');
+
+    // A removable slot counts as "filled" when something is equipped in it.
+    function isSlotFilled(slot) {
+      if (slot.type === 'color') return activeBackground !== '';
+      return slot.allowNone && activeLayers[slot.layer] !== '';
+    }
+
+    function dotHtml(show) {
+      return show
+        ? '<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-slate-900"></span>'
+        : '';
+    }
+
+    function renderRail() {
+      railEl.innerHTML = CATALOG.map((cat) => {
+        const isSelected = cat.id === currentCategoryId;
+        const hasFilled = ALL_SLOTS.some((s) => s.categoryId === cat.id && isSlotFilled(s));
+        return `
+          <button
+            type="button"
+            data-cat-id="${cat.id}"
+            title="${cat.label}"
+            aria-label="${cat.label}"
+            aria-pressed="${isSelected}"
+            class="cat-btn relative w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-xl flex items-center justify-center transition cursor-pointer ${
+              isSelected
+                ? 'bg-slate-700/20 text-indigo-300 border-2 border-indigo-500 shadow-sm ring-1 ring-indigo-500/30'
+                : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-100'
+            }"
+          >
+            <img src="${cat.icon.src}" class="w-6 h-6 sm:w-8 sm:h-8 shrink-0 pixelated" alt="${cat.label} icon" loading="lazy">
+            ${dotHtml(hasFilled && !isSelected)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderSubTabs(category) {
+      if (category.slots.length === 1) {
+        subTabsEl.innerHTML = `<span class="text-xs font-medium text-slate-300">${category.slots[0].label}</span>`;
+        return;
+      }
+
+      const pills = [{ id: 'all', label: 'All' }, ...category.slots];
+
+      subTabsEl.innerHTML = pills.map((pill) => {
+        const isSelected = currentSlotFilter === pill.id;
+        const slot = SLOT_BY_ID[pill.id];
+        const filled = pill.id !== 'all' && slot && isSlotFilled(slot);
+        return `
+          <button
+            type="button"
+            data-sub-id="${pill.id}"
+            aria-pressed="${isSelected}"
+            class="sub-pill relative px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer border whitespace-nowrap flex items-center gap-1.5 ${
+              isSelected
+                ? 'bg-indigo-600/20 text-indigo-300 border-indigo-400'
+                : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+            }"
+          >
+            ${pill.label}
+            ${filled ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Returns why a tile is unavailable, or '' if it can be picked.
+    function getNippleBlockReason(slot, itemSrc) {
+      if (slot.id !== 'nipples' || !itemSrc) return '';
+      if (!DISALLOWED_NIPPLES_FOR_BREASTS[activeLayers.breasts]) return '';
+      const breastItem = SLOT_BY_ID.breasts.items.find((i) => i.src === activeLayers.breasts);
+      return `Not available with ${breastItem ? breastItem.name : 'this breast shape'}`;
+    }
+
+    function tileClasses(isActive, isDisabled = false) {
+      const state = isDisabled
+        ? 'bg-slate-900/40 border-slate-800 cursor-not-allowed'
+        : isActive
+          ? 'bg-slate-700/90 border-indigo-400 shadow-lg ring-2 ring-indigo-400/30 cursor-pointer'
+          : 'bg-slate-900/70 hover:bg-slate-800 border-slate-700/80 cursor-pointer';
+      return `group relative aspect-square rounded-xl overflow-hidden flex items-center justify-center transition border-2 ${state}`;
+    }
+
+    function tileLabelHtml(label, isActive) {
+      return `
+        <span class="absolute bottom-1.5 inset-x-1.5 mx-auto w-fit max-w-[calc(100%-0.75rem)] px-2 py-0.5 rounded-md bg-slate-950/90 text-[10px] sm:text-[11px] font-medium truncate text-center border transition ${
+          isActive
+            ? 'border-indigo-400 text-indigo-200 shadow-sm'
+            : 'border-slate-700/80 text-slate-200 group-hover:border-slate-500'
+        }">
+          ${label}
+        </span>
+      `;
+    }
+
+    function tileHtml({ slotId, src, label, isActive, isNone, disabledReason = '' }) {
+      const isDisabled = Boolean(disabledReason);
+      const tooltipText = isDisabled ? `${label} — ${disabledReason}` : label;
+
+      const inner = isNone
+        ? `<svg class="w-7 h-7 sm:w-8 sm:h-8 -mt-2 ${isActive ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+           </svg>`
+        : `<canvas
+             width="64"
+             height="64"
+             data-src="${src}"
+             data-slot="${slotId}"
+             class="sprite-thumb w-4/5 h-4/5 -mt-2 object-contain pixelated pointer-events-none ${isDisabled ? 'opacity-40 grayscale' : ''}"
+           ></canvas>`;
+
+      const diagonalStrike = isDisabled
+        ? `<svg class="pointer-events-none absolute inset-0 w-full h-full text-rose-400/80 z-10" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+             <line x1="12" y1="88" x2="88" y2="12" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+           </svg>`
+        : '';
+
+      return `
+        <button
+          type="button"
+          data-slot="${slotId}"
+          data-src="${src}"
+          title="${tooltipText}"
+          aria-label="${tooltipText}"
+          aria-pressed="${isActive}"
+          aria-disabled="${isDisabled}"
+          class="item-btn ${tileClasses(isActive, isDisabled)}"
+        >
+          ${inner}
+          ${diagonalStrike}
+          ${tileLabelHtml(label, isActive)}
+        </button>
+      `;
+    }
+
+    function colorTileHtml({ slotId, color, label, isActive }) {
+      return `
+        <button
+          type="button"
+          data-slot="${slotId}"
+          data-color="${color}"
+          title="${label}"
+          aria-pressed="${isActive}"
+          class="item-btn ${tileClasses(isActive)}"
+        >
+          <span class="w-3/5 h-3/5 -mt-3 rounded-lg border border-slate-600 shadow-inner" style="background:${color}"></span>
+          ${tileLabelHtml(label, isActive)}
+        </button>
+      `;
+    }
+
+    function customColorTileHtml(slot) {
+      const isPreset = slot.items.some((i) => i.color === activeBackground);
+      const isActive = isColorBg(activeBackground) && !isPreset;
+      const swatch = isActive
+        ? activeBackground
+        : 'conic-gradient(#f87171,#fbbf24,#a3e635,#34d399,#38bdf8,#818cf8,#e879f9,#f87171)';
+      const value = isColorBg(activeBackground) ? activeBackground : '#ffffff';
+      return `
+        <label title="Custom color" class="${tileClasses(isActive)}">
+          <span class="w-3/5 h-3/5 -mt-3 rounded-full border border-slate-600" style="background:${swatch}"></span>
+          ${tileLabelHtml('Custom', isActive)}
+          <input id="customBgInput" type="color" value="${value}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="Custom background color" />
+        </label>
+      `;
+    }
+
+    function eyeColorPickerHtml() {
+      const isCustom =
+        activeEyeColor !== '' &&
+        !EYE_PRESETS.some((p) => p.color.toLowerCase() === activeEyeColor.toLowerCase());
+
+      const presetButtons = EYE_PRESETS.map((preset) => {
+        const isSelected = preset.color.toLowerCase() === activeEyeColor.toLowerCase();
+        const swatchStyle = preset.color
+          ? `background:${preset.color}`
+          : 'background:linear-gradient(135deg,#64748b 50%,#cbd5e1 50%)';
+
+        return `
+          <button
+            type="button"
+            data-eye-color="${preset.color}"
+            title="${preset.name}"
+            aria-pressed="${isSelected}"
+            class="eye-color-btn w-7 h-7 rounded-full border-2 transition cursor-pointer ${
+              isSelected ? 'border-indigo-400 scale-110 ring-2 ring-indigo-400/30' : 'border-slate-600 hover:border-slate-400'
+            }"
+            style="${swatchStyle}"
+          ></button>
+        `;
+      }).join('');
+
+      const customSwatch = isCustom
+        ? activeEyeColor
+        : 'conic-gradient(#f87171,#fbbf24,#a3e635,#34d399,#38bdf8,#818cf8,#e879f9,#f87171)';
+
+      return `
+        <div class="mt-3 pt-3 border-t border-slate-700/70 flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] font-medium text-slate-400">Eye Color</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${presetButtons}
+            <label
+              title="Custom eye color"
+              class="relative w-7 h-7 rounded-full border-2 overflow-hidden cursor-pointer flex items-center justify-center transition ${
+                isCustom ? 'border-indigo-400 scale-110 ring-2 ring-indigo-400/30' : 'border-slate-600 hover:border-slate-400'
+              }"
+              style="background:${customSwatch}"
+            >
+              <input
+                id="customEyeColorInput"
+                type="color"
+                value="${activeEyeColor || '#3b82f6'}"
+                aria-label="Custom eye color"
+                class="opacity-0 w-full h-full cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderItems(category) {
+      const visibleSlots =
+        currentSlotFilter === 'all'
+          ? ALL_SLOTS.filter((s) => s.categoryId === category.id)
+          : ALL_SLOTS.filter((s) => s.id === currentSlotFilter);
+
+      let html = visibleSlots.map((slot) => {
+        let tiles = '';
+
+        if (slot.type === 'color') {
+          tiles += tileHtml({ slotId: slot.id, src: '', label: 'None', isActive: activeBackground === '', isNone: true });
+          tiles += slot.items.map((item) =>
+            item.src
+              ? tileHtml({ slotId: slot.id, src: item.src, label: item.name, isActive: activeBackground === item.src })
+              : colorTileHtml({ slotId: slot.id, color: item.color, label: item.name, isActive: activeBackground === item.color })
+          ).join('');
+          tiles += customColorTileHtml(slot);
+
+          return `
+            <section>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">${slot.label}</h2>
+              <p class="text-[11px] text-slate-500 mb-2">None saves a transparent PNG. The gray behind the doll is only for viewing.</p>
+              <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">${tiles}</div>
+            </section>
+          `;
+        }
+
+        if (slot.type === 'tone') {
+          tiles = Object.entries(SKIN_TONES).map(([id, tone]) =>
+            colorTileHtml({ slotId: slot.id, color: id, label: tone.name, isActive: activeSkin === id })
+              .replace(`background:${id}`, `background:${tone.ramp[5]}`)
+          ).join('');
+
+          return `
+            <section>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">${slot.label}</h2>
+              <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">${tiles}</div>
+            </section>
+          `;
+        }
+
+        const current = activeLayers[slot.layer];
+
+        if (slot.allowNone) {
+          tiles += tileHtml({ slotId: slot.id, src: '', label: 'None', isActive: current === '', isNone: true });
+        }
+
+        tiles += slot.items.map((item) => {
+          const disabledReason = getNippleBlockReason(slot, item.src);
+          return tileHtml({
+            slotId: slot.id,
+            src: item.src,
+            label: item.name,
+            isActive: current === item.src && !disabledReason,
+            disabledReason
+          });
+        }).join('');
+
+        if (slot.items.length === 0) {
+          tiles += `<div class="col-span-2 flex items-center text-xs text-slate-500 italic">More coming soon</div>`;
+        }
+
+        // Visible explanation, since touch screens don't show title tooltips.
+        const blockReason = getNippleBlockReason(slot, slot.items[0]?.src);
+
+        return `
+          <section>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">${slot.label}</h2>
+            ${blockReason ? `<p class="text-[11px] text-rose-300 mb-2">${blockReason}</p>` : ''}
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">${tiles}</div>
+          </section>
+        `;
+      }).join('');
+
+    if (visibleSlots.some((s) => s.id === 'eyes')) {
+      html += eyeColorPickerHtml();
+    }
+
+    itemsContainer.innerHTML = html;
+    }
+
+    function renderSidebar() {
+      const category = CATALOG.find((c) => c.id === currentCategoryId) || CATALOG[0];
+      badgeEl.textContent = category.label;
+
+      renderRail();
+      renderSubTabs(category);
+      renderItems(category);
+      populateThumbnails();
+    }
+
+    // 7. EVENTS (delegated, so they survive re-renders)
+    railEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.cat-btn');
+      if (!btn) return;
+      currentCategoryId = btn.dataset.catId;
+      currentSlotFilter = 'all';
+      renderSidebar();
+      itemsContainer.scrollTop = 0;
+    });
+
+    subTabsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.sub-pill');
+      if (!btn) return;
+      currentSlotFilter = btn.dataset.subId;
+      renderSidebar();
+    });
+
+    itemsContainer.addEventListener('click', (e) => {
+      const eyeBtn = e.target.closest('.eye-color-btn');
+      if (eyeBtn) {
+        activeEyeColor = eyeBtn.dataset.eyeColor || '';
+        renderSidebar();
+        renderDoll();
+        return;
+      }
+
+      const btn = e.target.closest('.item-btn');
+      if (!btn) return;
+      const slot = SLOT_BY_ID[btn.dataset.slot];
+      if (!slot) return;
+      if (btn.getAttribute('aria-disabled') === 'true') return;
+
+      if (slot.type === 'color') {
+        activeBackground = btn.dataset.color || btn.dataset.src || '';
+      } else if (slot.type === 'tone') {
+        activeSkin = btn.dataset.color;
+      } else {
+        activeLayers[slot.layer] = btn.dataset.src;
+        // Switching to a restricted breast shape removes any equipped nipples.
+        if (slot.id === 'breasts' && DISALLOWED_NIPPLES_FOR_BREASTS[btn.dataset.src]) {
+          activeLayers.nipples = '';
+        }
+      }
+      renderSidebar();
+      renderDoll();
+    });
+
+    // Custom color: preview live while dragging, rebuild the tiles once the
+    // picker closes (rebuilding mid-drag would close the native picker).
+    itemsContainer.addEventListener('input', (e) => {
+      if (e.target.id === 'customEyeColorInput') {
+        activeEyeColor = e.target.value;
+        renderDoll();
+        return;
+      }
+      if (e.target.id !== 'customBgInput') return;
+      activeBackground = e.target.value;
+      renderDoll();
+    });
+
+    itemsContainer.addEventListener('change', (e) => {
+      if (e.target.id === 'customEyeColorInput') {
+        activeEyeColor = e.target.value;
+        renderSidebar();
+        renderDoll();
+        return;
+      }
+      if (e.target.id !== 'customBgInput') return;
+      activeBackground = e.target.value;
+      renderSidebar();
+      renderDoll();
+    });
+
+    // 8. RESET & SAVE MODAL
+    const saveModal = document.getElementById('saveModal');
+    const modalPreviewImg = document.getElementById('modalPreviewImg');
+    const exportBgNote = document.getElementById('exportBgNote');
+
+    function describeBackground() {
+      if (!activeBackground) return 'Transparent background';
+      const preset = SLOT_BY_ID.bgColor.items.find((i) => (i.color || i.src) === activeBackground);
+      return `Background: ${preset ? preset.name : activeBackground.toUpperCase()}`;
+    }
+
+    function openSaveModal() {
+      modalPreviewImg.src = canvas.toDataURL('image/png');
+      exportBgNote.textContent = describeBackground();
+      saveModal.classList.remove('hidden');
+      saveModal.classList.add('flex');
+    }
+
+    function closeSaveModal() {
+      saveModal.classList.add('hidden');
+      saveModal.classList.remove('flex');
+    }
+
+    document.getElementById('openSaveModalBtn').addEventListener('click', openSaveModal);
+    document.getElementById('closeSaveModalBtn').addEventListener('click', closeSaveModal);
+
+    saveModal.addEventListener('click', (e) => {
+      if (e.target === saveModal) closeSaveModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !saveModal.classList.contains('hidden')) closeSaveModal();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      activeLayers = buildDefaultLayers();
+      activeBackground = '';
+      activeEyeColor = '';
+      activeSkin = 'sienna';
+      renderSidebar();
+      renderDoll();
+    });
+
+    function randomId(len = 8) {
+      return Math.random().toString(36).slice(2, 2 + len);
+    }
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const scale = Number(document.getElementById('exportScale').value) || 4;
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = canvas.width * scale;
+      exportCanvas.height = canvas.height * scale;
+
+      const exportCtx = exportCanvas.getContext('2d');
+      exportCtx.imageSmoothingEnabled = false;
+      exportCtx.drawImage(canvas, 0, 0, exportCanvas.width, exportCanvas.height);
+
+      const link = document.createElement('a');
+      link.download = `doll-${randomId()}-${exportCanvas.width}x${exportCanvas.height}.png`;
+      link.href = exportCanvas.toDataURL('image/png');
+      link.click();
+    });
+
+    // Initialize
+    renderSidebar();
+    renderDoll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Paper Doll</title>
+  <link href="./src/output.css" rel="stylesheet" />
+  <style>
+    .pixelated {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 h-dvh lg:min-h-screen overflow-hidden lg:overflow-auto flex items-stretch lg:items-center justify-center p-0 sm:p-4 lg:p-6">
+
+  <div class="max-w-5xl w-full h-full lg:h-auto bg-slate-800 sm:rounded-2xl shadow-2xl border-0 sm:border border-slate-700 overflow-hidden flex flex-col lg:flex-row">
+
+    <!-- Left / Top Column: Stage -->
+    <div class="lg:w-[440px] shrink-0 flex items-center justify-center bg-slate-950 p-0 sm:p-4 lg:p-6 border-b lg:border-b-0 lg:border-r border-slate-700">
+      <div class="relative w-full sm:w-auto flex items-center justify-center">
+        <canvas
+          id="dollCanvas"
+          width="128"
+          height="128"
+          class="w-full max-w-[44vh] aspect-square sm:w-[320px] sm:h-[320px] sm:max-w-none lg:w-[376px] lg:h-[376px] pixelated sm:rounded-xl sm:border sm:border-slate-700 shadow-inner"
+        ></canvas>
+
+        <button
+          id="resetBtn"
+          type="button"
+          title="Reset to default"
+          aria-label="Reset to default"
+          class="absolute bottom-2.5 left-2.5 py-1.5 px-2.5 sm:py-2 sm:px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 active:scale-95 text-slate-200 shadow-lg border border-slate-600/80 backdrop-blur-xs transition cursor-pointer flex items-center gap-1.5 text-xs font-medium"
+        >
+          <svg class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset</span>
+        </button>
+
+        <button
+          id="openSaveModalBtn"
+          type="button"
+          title="Save & Export PNG"
+          aria-label="Save & Export PNG"
+          class="absolute bottom-2.5 right-2.5 py-1.5 px-2.5 sm:py-2 sm:px-3 rounded-xl bg-indigo-600/95 hover:bg-indigo-500 active:scale-95 text-white shadow-lg border border-indigo-400/40 backdrop-blur-xs transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Finish</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Column: Visual Customizer (Added min-w-0 to prevent flex blowout) -->
+    <div class="flex-1 min-w-0 min-h-0 flex flex-col lg:min-h-[500px] lg:max-h-[620px]">
+
+      <!-- Category Icon Strip -->
+      <div class="bg-slate-900/90 border-b border-slate-700 p-2 sm:p-2.5 flex items-center gap-2 overflow-x-auto shrink-0 min-w-0">
+        <nav id="categoryRail" class="flex items-center gap-2"></nav>
+      </div>
+
+      <!-- Sub-Category Strip (Added flex-1 min-w-0 to subCategoryTabs so many tabs scroll cleanly) -->
+      <div class="bg-slate-850/50 border-b border-slate-700/70 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 min-w-0">
+        <div id="subCategoryTabs" class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
+        <span id="categoryBadge" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline shrink-0 pl-2"></span>
+      </div>
+
+      <!-- Item Thumbnail Grid -->
+      <div id="itemsContainer" class="flex-1 min-w-0 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-5 sm:space-y-6"></div>
+
+    </div>
+  </div>
+
+  <!-- Save & Export Modal -->
+  <div
+    id="saveModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="saveModalTitle"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
+  >
+    <div class="w-full max-w-sm bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div>
+          <h2 id="saveModalTitle" class="text-base font-bold text-white">Save Your Doll</h2>
+          <p class="text-xs text-slate-400">Choose a resolution and export your PNG.</p>
+        </div>
+        <button
+          id="closeSaveModalBtn"
+          type="button"
+          aria-label="Close modal"
+          class="w-8 h-8 rounded-lg bg-slate-700/70 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex flex-col items-center gap-2 bg-slate-950 rounded-xl p-3 border border-slate-700/80">
+        <img
+          id="modalPreviewImg"
+          alt="Doll export preview"
+          class="w-44 h-44 pixelated rounded-lg bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==')]"
+        />
+        <p id="exportBgNote" class="text-[11px] text-slate-400 text-center"></p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <select
+          id="exportScale"
+          aria-label="Export size"
+          class="py-2.5 px-3 bg-slate-900 hover:bg-slate-700 text-slate-100 rounded-xl font-medium text-xs sm:text-sm border border-slate-600 focus:outline-none focus:border-indigo-400 cursor-pointer"
+        >
+          <option value="1">128×128</option>
+          <option value="2">256×256</option>
+          <option value="4" selected>512×512</option>
+          <option value="8">1024×1024</option>
+        </select>
+
+        <button
+          id="downloadBtn"
+          type="button"
+          class="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-semibold text-xs sm:text-sm transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download PNG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Scripts loaded in dependency order -->
+  <script src="wardrobe.js"></script>
+  <script src="catalog.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
